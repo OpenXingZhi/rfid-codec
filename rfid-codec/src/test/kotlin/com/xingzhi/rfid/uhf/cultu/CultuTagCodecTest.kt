@@ -31,6 +31,26 @@ class CultuTagCodecTest {
         assertEquals(epc.toList(), CultuTagCodec.encode(tag).toList())
     }
 
+    /**
+     * Full 96-bit EPC vectors from EpcCodecDemo (96-bit.html):
+     * framework header A1 04 00 00 = security on-loan, reserved 1, sorting 1,
+     * coding type 0, model version 4, content index 0.
+     */
+    @ParameterizedTest(name = "EpcCodecDemo 96-bit {0}")
+    @MethodSource("epcCodecDemo96Cases")
+    fun decodeEpcCodecDemo96BitFullEpc(barcode: String, expectedEpcHex: String) {
+        val epc = Hex.hexToBytes(expectedEpcHex)
+        val tag = CultuTagCodec.decode(epc)
+        assertTrue(tag.security)
+        assertEquals(1, tag.reserved)
+        assertEquals(1, tag.sorting)
+        assertEquals(0, tag.codingType)
+        assertEquals(4, tag.modelVersion)
+        assertEquals(0, tag.contentIndex)
+        assertEquals(barcode, tag.itemIdentifier)
+        assertEquals(epc.toList(), CultuTagCodec.encode(tag).toList())
+    }
+
     @ParameterizedTest(name = "full 128-bit {0}")
     @MethodSource("cases")
     fun decode128WrapsCReferencePayload(
@@ -270,6 +290,39 @@ class CultuTagCodecTest {
         @JvmStatic
         fun cases(): List<Arguments> = CASES.indices.map { i ->
             Arguments.of(CASES[i], C96_HEX[i], C128_HEX[i])
+        }
+
+        private val EPC_CODEC_DEMO_96 = arrayOf(
+            "ABC01" to "A10400000000313043424105",
+            "ABC012" to "A10400000032313043424106",
+            "ABC0123*" to "A1040000000001EC114932A8",
+            "ABC01234=" to "A104000000001348114933D9",
+            "ABC012345~" to "A10400000000C0E4114937EA",
+            "ABC0123456a" to "A1040000000789001149361B",
+            "ABC01234567z" to "A1040000004B5A1C114937AC",
+            "ABC012345678*" to "A104000002F18538114932AD",
+            "ABC0123456789?" to "A10400001D6F3454114933FE",
+            "ABC0123456789_" to "A10400001D6F3454114935FE",
+            "A00000@" to "A10400004030303030304107",
+            "AA0000@" to "A10400004030303030414107",
+            "AAA9000000000)" to "A1040000000000025145129E",
+            "ZZZ80007000000" to "A1040000002AB9822AAAA30E",
+            "99999999999999" to "A1040000EE6B27FE4924939E",
+            "29899999196916" to "A1040000EE66412E4224836E",
+            "1" to "A10400000000000000003101",
+            "12" to "A10400000000000000323102",
+            "1234567" to "A10400003736353433323107",
+            "12345678" to "A1040000000008DD01083388",
+            "Z20120001" to "A104000000001F406A080319",
+            "TP1234567" to "A104000000003600A4801379",
+            "AB12345" to "A10400003534333231424107",
+            "1234567890" to "A1040000000377550108330A",
+            "A012345678" to "A104000000021C1C9100138A",
+        )
+
+        @JvmStatic
+        fun epcCodecDemo96Cases(): List<Arguments> = EPC_CODEC_DEMO_96.map { (barcode, epcHex) ->
+            Arguments.of(barcode, epcHex)
         }
     }
 }
