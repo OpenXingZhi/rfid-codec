@@ -12,9 +12,25 @@ Out of scope (planned or left to applications): reader/device drivers, GS1 TDS
 EPC schemes, ISO 28560 encode, CULTU USER-bank elements, and type-of-usage /
 shelf-layer classification (those belong in the backend, not the EPC).
 
+## Package layout
+
+```text
+com.xingzhi.rfid
+├── Hex
+├── hf.iso28560
+│   ├── Iso28560
+│   ├── Iso28560Tag
+│   └── Iso28560FormatException
+└── uhf.cultu
+    ├── CultuTagCodec      # full EPC (framework header + payload)
+    ├── CultuTag
+    ├── EpcCodec           # Annex A payload only (8 or 12 bytes)
+    └── CultuFormatException
+```
+
 ## Dependency
 
-Coordinates: `com.xingzhi:rfid-codec:2.1.0`
+Coordinates: `com.xingzhi:rfid-codec:2.2.0`
 
 ```kotlin
 maven {
@@ -22,7 +38,7 @@ maven {
     credentials(PasswordCredentials::class)
 }
 
-implementation("com.xingzhi:rfid-codec:2.1.0")
+implementation("com.xingzhi:rfid-codec:2.2.0")
 ```
 
 GitHub Packages requires a GitHub username and a token with `read:packages`
@@ -50,7 +66,12 @@ Package `com.xingzhi.rfid.uhf.cultu`. Implements 高校图书馆UHF-RFID技术�
 第四版 (China University Library UHF-RFID Technology Union Standard, 4th
 edition), application guide §7 / §9 and Annex A.
 
-`CultuTagCodec` decodes the complete EPC data-area layout:
+A 96-bit CULTU EPC is 12 bytes:
+
+```text
+[framework header 4 bytes] + [Annex A payload 8 bytes]
+ byte 0..3                    byte 4..11
+```
 
 | Bytes | Field |
 | --- | --- |
@@ -58,6 +79,13 @@ edition), application guide §7 / §9 and Annex A.
 | 1 | coding type bits 7–6, data-model version bits 5–0 |
 | 2–3 | content index, unsigned 16-bit big-endian |
 | 4… | item identifier |
+
+The first four bytes are the **framework header** (security, sorting, coding
+type, model version, content index). The remaining bytes are the **item
+identifier payload** encoded by Annex A.
+
+`CultuTagCodec` handles the complete EPC. `EpcCodec` handles only the payload
+bytes and knows nothing about the framework header.
 
 Coding type `00` is a 12-byte (96-bit) EPC whose 8-byte payload is Annex A
 compressed. Type `01` is a 16-byte (128-bit) EPC with a 12-byte Annex A
@@ -91,8 +119,7 @@ val written = CultuTagCodec.encode(
 
 Malformed or reserved EPCs throw `CultuFormatException`.
 
-`EpcCodec` is unchanged: it still encodes and decodes only the item-identifier
-payload (8 bytes for type `00`, 12 bytes for type `01`).
+### UHF — Annex A payload only
 
 ```kotlin
 import com.xingzhi.rfid.uhf.cultu.EpcCodec
@@ -103,3 +130,39 @@ val barcode = EpcCodec.decode96(epc96)
 
 val epc128 = EpcCodec.encode128("ABC0123456789_")
 ```
+
+## Test vectors
+
+Tests use golden vectors from two sources:
+
+| Source | Count | What it covers |
+| --- | --- | --- |
+| C reference (`docs/Java/TestEpcCodec.java`, ported from `src/C/iRFID_96bit.c` / `iRFID_128bit.c`) | 14 barcodes × 2 widths | Annex A payload encode/decode and round-trip |
+| EpcCodecDemo 96-bit report (`96-bit.html`) | 25 full 12-byte EPCs | Framework header `A1 04 00 00` + payload decode and round-trip via `CultuTagCodec` |
+
+The C reference vectors exercise payload bytes only. The EpcCodecDemo vectors
+exercise the default deployment header (security on-loan, reserved 1, sorting 1,
+model version 4, content index 0) together with short and long barcodes,
+boundary lengths, and mixed alphanumeric identifiers.
+
+HF tests include RobotDroid and Inventory user-memory fixtures.
+
+Run tests locally:
+
+```bash
+./gradlew :rfid-codec:test
+```
+
+Java 17 is required for the Gradle toolchain.
+
+## Development
+
+This repository publishes a plain JVM library through GitHub Actions
+(`OpenXingZhi/AndroidCI/.github/workflows/gradle-library.yml`).
+
+```bash
+./gradlew :rfid-codec:build
+./gradlew :rfid-codec:publishToMavenLocal   # optional local install
+```
+
+Tag releases as `v*.*.*` to trigger CI publish to GitHub Packages.

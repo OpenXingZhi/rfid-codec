@@ -1,6 +1,7 @@
 package com.xingzhi.rfid
 
-internal object Hex {
+/** Uppercase hex for RFID payloads. Spaces in [hexToBytes] input are ignored. */
+object Hex {
     fun toHex(data: ByteArray): String {
         val sb = StringBuilder(data.size * 2)
         for (b in data) {
